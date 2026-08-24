@@ -1,5 +1,3 @@
-# Deterministic Concurrency Bug Tracker & Replay Engine
-
 ## Overview
 Concurrency bugs, such as race conditions, are notoriously difficult to reproduce. Because threads execute in parallel and share memory, the operating system's rapid context switching creates thousands of possible execution orders (interleavings). For example, just two threads executing 10 operations each yield $\binom{20}{10} = 184,756$ possible interleavings. 
 
@@ -20,3 +18,21 @@ A simple lock can prevent races but introduces the risk of deadlocks. To detect 
 Testing every possible interleaving requires exponential time. To solve this, the library utilizes **Preemption Bounding**, a concept introduced in Microsoft's CHESS paper (2008). 
 * Empirical data proves that almost all real-world concurrency bugs manifest with very few thread preemptions.
 * By restricting our scheduler to explore interleavings with only 0, 1, or $\le 2$ preemptions, we reduce the search space from factorial to polynomial complexity, making exhaustive testing highly efficient.
+
+## System Design
+
+<img width="887" height="798" alt="image" src="https://github.com/user-attachments/assets/a964cce4-f469-4a0d-a464-e9318a1f5eb4" />
+
+
+### Core Architecture
+To achieve strict determinism and reliable testing, this system entirely sacrifices parallelism. **At any given instant, exactly one test thread is allowed to run while all others remain frozen.** 
+
+### Execution Flow
+An **Explorer** coordinates multiple test runs, each representing a unique thread interleaving. During a single run, the execution follows a strict, step-by-step cycle:
+
+*   **Instrumented Primitives:** Threads never execute operations directly. Instead, they announce their intended action (e.g., acquiring a lock, writing a variable) and immediately go to sleep.
+*   **Scheduler & Strategy:** The Scheduler categorizes threads as *enabled*, *blocked*, or *done*. The Strategy then selects exactly one *enabled* thread to proceed.
+*   **Tracking & Detection:** The **Recorder** logs the Strategy's choice to document the specific schedule. **Vector Clocks** update to establish "happens-before" relationships, and **Detectors** continuously monitor for race conditions, deadlocks, or assertion failures.
+*   **Single-Step Execution:** The selected thread is handed the token, wakes up, performs its **one** approved operation, announces its next intent, and instantly freezes again.
+
+This cycle repeats until all threads finish. The Explorer then resets the system and begins a new run, utilizing a different schedule to test a new permutation of thread interactions.
