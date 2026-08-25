@@ -36,3 +36,11 @@ An **Explorer** coordinates multiple test runs, each representing a unique threa
 *   **Single-Step Execution:** The selected thread is handed the token, wakes up, performs its **one** approved operation, announces its next intent, and instantly freezes again.
 
 This cycle repeats until all threads finish. The Explorer then resets the system and begins a new run, utilizing a different schedule to test a new permutation of thread interactions.
+
+## Built with
+
+C++20 · CMake · GoogleTest · GCC/Clang
+
+**No external dependencies.** Threading, scheduling, vector clocks,
+schedule serialization, and CLI parsing are all implemented from scratch
+on the standard library.
