@@ -1,39 +1,53 @@
 #include "il/scheduler.h"
 
-namespace il{
+namespace il {
 
-    Scheduler::Scheduler(std::vector<ThreadId> order):order_(std::move(order)){
+ThreadId Scheduler::registerThread() {
+    std::lock_guard<std::mutex> guard(mutex_);
+    states_.push_back(State::Enabled);
+    const ThreadId id = states_.size() - 1;
 
-        if(!order_.empty()){
-            current_ = order_[0];
-            nextIndex_ = 1;
-        }
-    }
-
-    void Scheduler::waitForTurn(ThreadId id){ // all threads will call this and only one will be running
-        // rest will be asleep
-
-        std::unique_lock<std::mutex> lock(mutex_);
-        cv_.wait(lock,[this,id] {return current_ == id;});
-
-    }
-
-    void Scheduler::yieldToken(){
-
-        {
-            std::lock_guard<std::mutex> guard(mutex_);
-            current_ = (nextIndex_ <order_.size()) ? order_[nextIndex_++] : kNoThread;
-        }
-        cv_.notify_all();
-    }
-
-    void Scheduler::handToken(ThreadId id){
-
-        {
-            std::lock_guard<std::mutex> guard(mutex_);
-            current_ = id;
-
-        }
-        cv_.notify_all();
-    }
+    // Only thread 0 gets the token here. Once everyone has finished, current_
+    // is kNoThread again, and a late registration must not grab it.
+    if (id == 0) current_ = 0;
+    return id;
 }
+
+void Scheduler::waitForTurn(ThreadId id) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    cv_.wait(lock, [this, id] { return current_ == id; });
+}
+
+void Scheduler::leave(ThreadId self, State newState) {
+    {
+        std::lock_guard<std::mutex> guard(mutex_);
+        states_[self] = newState;
+
+
+        // Placeholder for Strategy::pick in Step 3.
+        current_ = kNoThread;
+        const std::size_t n = states_.size();
+        for (std::size_t step = 1; step <= n; ++step) {
+            const ThreadId candidate = (self + step) % n;
+            if (states_[candidate] == State::Enabled) {
+                current_ = candidate;
+                break;
+            }
+        }
+    }
+    // Notify after releasing the mutex so woken threads don't immediately
+    // block on it. notify_all because every waiter has a different predicate.
+    cv_.notify_all();
+}
+
+void Scheduler::yield(ThreadId self)  { leave(self, State::Enabled); }
+void Scheduler::block(ThreadId self)  { leave(self, State::Blocked); }
+void Scheduler::finish(ThreadId self) { leave(self, State::Finished); }
+
+void Scheduler::unblock(ThreadId id) {
+    // No notify: current_ is unchanged, so nobody has anything new to wake for.
+    std::lock_guard<std::mutex> guard(mutex_);
+    states_[id] = State::Enabled;
+}
+
+}  // namespace il

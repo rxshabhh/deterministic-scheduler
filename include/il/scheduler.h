@@ -1,42 +1,46 @@
-#pragma once // to include once per translation unit
+#pragma once
 
 #include <condition_variable>
-#include <cstddef>  // to declare size_t 
+#include <cstddef>
 #include <limits>
 #include <mutex>
 #include <vector>
 
-namespace il{
+namespace il {
 
-    using ThreadId = std::size_t;  // alias for size_t for better readability
-    
-    class Scheduler{
-        public:
-            static constexpr ThreadId kNoThread = std::numeric_limits<ThreadId>::max();
-            
-            // constexpr for compiling on compile time, no runtime work here
+using ThreadId = std::size_t;
 
-            explicit Scheduler(std::vector<ThreadId> order);
+class Scheduler {
+public:
+    // constexpr: resolved at compile time, no runtime work.
+    static constexpr ThreadId kNoThread = std::numeric_limits<ThreadId>::max();
 
-            // explicit to block implicit conversion of Scheduler
 
-            void waitForTurn(ThreadId id);  // Block the threads if token is not there
+    ThreadId registerThread();
 
-            void yieldToken(); // give token to next thread following order
+    // Sleeps until the token is ours.
+    void waitForTurn(ThreadId id);
 
-            void handToken(ThreadId id); // gives token to a specific thread, ignoring order
-        
-        private:
-            std::mutex mutex_;
-            std::condition_variable cv_;
+    // Each of these is called by the token holder and gives the token away.
+    void yield(ThreadId self);   // stays enabled, may be picked again
+    void block(ThreadId self);   // not pickable until unblock()
+    void finish(ThreadId self);  // never pickable again
 
-            ThreadId current_{kNoThread};
-            std::vector<ThreadId> order_;
-            std::size_t nextIndex_{0};  // points to the index which will be granted the token next
+    // The token does not move: the caller (the unlocker) keeps running. The
+    // unblocked thread is merely eligible at the next decision point.
+    void unblock(ThreadId id);
 
-            // here we used {} instead of =
-            // for example: int res = 3.7; then res = 3
-            // but if int res{3.7}, then error will be there as 3.7 is not an integer and data loss would be there
-    };
+private:
+    enum class State { Enabled, Blocked, Finished };
 
-}
+    // Sets self's new state, then passes the token to the next enabled thread.
+    void leave(ThreadId self, State newState);
+
+    std::mutex mutex_;
+    std::condition_variable cv_;
+
+    ThreadId current_{kNoThread};  // the token: the one thread allowed to run
+    std::vector<State> states_;    // indexed by ThreadId
+};
+
+}  // namespace il
