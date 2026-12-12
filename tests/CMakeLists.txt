@@ -12,6 +12,7 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(il_tests
     scheduler_test.cpp
+    primitives_test.cpp
 )
 
 target_link_libraries(il_tests
