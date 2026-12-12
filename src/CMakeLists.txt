@@ -3,6 +3,8 @@
 # build that works on one machine and fails on another.
 add_library(il_core
     scheduler.cpp
+    thread.cpp
+    mutex.cpp
 )
 
 # PUBLIC include/  - anything linking il_core can say #include "il/scheduler.h"
