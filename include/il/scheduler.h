@@ -1,14 +1,13 @@
 #pragma once
 
+#include "il/operation.h"
+
 #include <condition_variable>
-#include <cstddef>
 #include <limits>
 #include <mutex>
 #include <vector>
 
 namespace il {
-
-using ThreadId = std::size_t;
 
 class Scheduler {
 public:
@@ -30,17 +29,36 @@ public:
     // unblocked thread is merely eligible at the next decision point.
     void unblock(ThreadId id);
 
+    // The decision point every primitive goes through before a visible
+    // operation: give the token away, wait to be picked again, log the op.
+    // Returns with the caller holding the token, free to perform op.
+    void schedule(const Operation& op);
+
+    // Every operation in the order the threads were allowed to perform it.
+    std::vector<Operation> trace() const;
+
 private:
     enum class State { Enabled, Blocked, Finished };
 
     // Sets self's new state, then passes the token to the next enabled thread.
     void leave(ThreadId self, State newState);
 
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
     std::condition_variable cv_;
 
     ThreadId current_{kNoThread};  // the token: the one thread allowed to run
     std::vector<State> states_;    // indexed by ThreadId
+    std::vector<Operation> trace_;
 };
+
+namespace detail {
+
+// How a primitive finds "which scheduler" and "who am I" without the test
+// passing them into every call. Set by il::run and il::thread.
+// ponytail: one global scheduler per process; the Explorer (Step 5) owns it.
+inline Scheduler* active = nullptr;
+inline thread_local ThreadId self = Scheduler::kNoThread;
+
+}  // namespace detail
 
 }  // namespace il

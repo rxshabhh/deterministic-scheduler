@@ -50,4 +50,18 @@ void Scheduler::unblock(ThreadId id) {
     states_[id] = State::Enabled;
 }
 
+void Scheduler::schedule(const Operation& op) {
+    yield(op.threadId);
+    waitForTurn(op.threadId);
+
+    // Logged after we are picked, so the trace is the order ops were performed.
+    std::lock_guard<std::mutex> guard(mutex_);
+    trace_.push_back(op);
+}
+
+std::vector<Operation> Scheduler::trace() const {
+    std::lock_guard<std::mutex> guard(mutex_);
+    return trace_;
+}
+
 }  // namespace il
