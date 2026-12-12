@@ -1,4 +1,5 @@
 #include "il/scheduler.h"
+#include "il/strategy.h"
 
 #include <gtest/gtest.h>
 
@@ -13,7 +14,8 @@ constexpr std::size_t kTurnsEach = 3;
 
 // Runs the whole thing once and reports the interleaving that resulted.
 std::vector<il::ThreadId> runOnce() {
-    il::Scheduler scheduler;
+    il::RoundRobinStrategy strategy;
+    il::Scheduler scheduler(strategy);
 
     // registration order is what fixes the round-robin schedule.
     std::vector<il::ThreadId> ids;

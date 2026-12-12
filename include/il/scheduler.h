@@ -9,11 +9,16 @@
 
 namespace il {
 
+class Strategy;
+
 class Scheduler {
 public:
     // constexpr: resolved at compile time, no runtime work.
     static constexpr ThreadId kNoThread = std::numeric_limits<ThreadId>::max();
 
+    // Borrowed, not owned: the Explorer keeps one strategy alive across many
+    // runs, each with a fresh Scheduler.
+    explicit Scheduler(Strategy& strategy);
 
     ThreadId registerThread();
 
@@ -42,6 +47,8 @@ private:
 
     // Sets self's new state, then passes the token to the next enabled thread.
     void leave(ThreadId self, State newState);
+
+    Strategy& strategy_;
 
     mutable std::mutex mutex_;
     std::condition_variable cv_;

@@ -1,6 +1,13 @@
 #include "il/scheduler.h"
 
+#include "il/strategy.h"
+
+#include <algorithm>
+#include <cassert>
+
 namespace il {
+
+Scheduler::Scheduler(Strategy& strategy) : strategy_(strategy) {}
 
 ThreadId Scheduler::registerThread() {
     std::lock_guard<std::mutex> guard(mutex_);
@@ -24,15 +31,20 @@ void Scheduler::leave(ThreadId self, State newState) {
         states_[self] = newState;
 
 
-        // Placeholder for Strategy::pick in Step 3.
-        current_ = kNoThread;
-        const std::size_t n = states_.size();
-        for (std::size_t step = 1; step <= n; ++step) {
-            const ThreadId candidate = (self + step) % n;
-            if (states_[candidate] == State::Enabled) {
-                current_ = candidate;
-                break;
-            }
+        // Built in id order, which is the "sorted ascending" Strategy promises.
+        std::vector<ThreadId> enabled;
+        for (ThreadId id = 0; id < states_.size(); ++id) {
+            if (states_[id] == State::Enabled) enabled.push_back(id);
+        }
+
+        // Nobody enabled: either everyone finished, or a deadlock. Step 5
+        // tells the two apart; for now the token simply goes to nobody.
+        if (enabled.empty()) {
+            current_ = kNoThread;
+        } else {
+            current_ = strategy_.pick(enabled);
+            assert(std::find(enabled.begin(), enabled.end(), current_) != enabled.end()
+                   && "Strategy picked a thread that is not enabled");
         }
     }
     // Notify after releasing the mutex so woken threads don't immediately
