@@ -44,4 +44,23 @@ private:
     std::mt19937_64 rng_;
 };
 
+// Plays back a recorded schedule instead of choosing. Thread ids are stable
+// across runs because threads are only ever spawned by the token holder, so
+// they register in the same order every time.
+class ReplayStrategy final : public Strategy {
+public:
+    explicit ReplayStrategy(std::vector<ThreadId> schedule);
+
+    ThreadId pick(const std::vector<ThreadId>& enabled) override;
+    bool hasMoreSchedules() const override;
+
+    // Read after the run: true if the run did not follow the recording exactly.
+    bool diverged() const;
+
+private:
+    std::vector<ThreadId> schedule_;
+    std::size_t next_ = 0;
+    bool diverged_ = false;
+};
+
 }  // namespace il

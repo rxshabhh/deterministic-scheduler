@@ -5,7 +5,10 @@ add_library(il_core
     scheduler.cpp
     thread.cpp
     mutex.cpp
-    strategy.cpp
+    recorder.cpp
+    strategies/round_robin.cpp
+    strategies/random.cpp
+    strategies/replay.cpp
 )
 
 # PUBLIC include/  - anything linking il_core can say #include "il/scheduler.h"
