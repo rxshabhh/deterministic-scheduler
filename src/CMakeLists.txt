@@ -6,6 +6,7 @@ add_library(il_core
     thread.cpp
     mutex.cpp
     recorder.cpp
+    explorer.cpp
     strategies/round_robin.cpp
     strategies/random.cpp
     strategies/replay.cpp
