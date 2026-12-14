@@ -15,6 +15,7 @@ add_executable(il_tests
     primitives_test.cpp
     strategy_test.cpp
     replay_test.cpp
+    explorer_test.cpp
 )
 
 target_link_libraries(il_tests
