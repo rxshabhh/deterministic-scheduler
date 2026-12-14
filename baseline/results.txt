@@ -1,0 +1,24 @@
+# Baseline measurements: plain std::thread, no interleave scheduler.
+# Produced by: bash baseline/run_baseline.sh build-wsl/baseline/il_baseline <runs> <increments> [--stress]
+# Measured 2026-12-14. Rates depend on the machine and its load; re-measure on yours.
+
+$ bash baseline/run_baseline.sh build-wsl/baseline/il_baseline 1000 2
+machine:    12th Gen Intel(R) Core(TM) i5-12450H, 12 logical cores, Linux 6.6.87.2-microsoft-standard-WSL2
+load:       idle
+program:    2 threads x 2 increments, unlocked
+lost update: 7 / 1000 runs (0.70%)
+wall time:  8.52 s
+
+$ bash baseline/run_baseline.sh build-wsl/baseline/il_baseline 1000 2 --stress
+machine:    12th Gen Intel(R) Core(TM) i5-12450H, 12 logical cores, Linux 6.6.87.2-microsoft-standard-WSL2
+load:       stress (12 spin loops)
+program:    2 threads x 2 increments, unlocked
+lost update: 178 / 1000 runs (17.80%)
+wall time:  14.89 s
+
+$ bash baseline/run_baseline.sh build-wsl/baseline/il_baseline 1000 1000
+machine:    12th Gen Intel(R) Core(TM) i5-12450H, 12 logical cores, Linux 6.6.87.2-microsoft-standard-WSL2
+load:       idle
+program:    2 threads x 1000 increments, unlocked
+lost update: 266 / 1000 runs (26.60%)
+wall time:  9.79 s
