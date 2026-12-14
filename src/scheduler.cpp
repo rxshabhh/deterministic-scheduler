@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <string>
+#include <utility>
 
 namespace il {
 
@@ -37,10 +39,23 @@ void Scheduler::leave(ThreadId self, State newState) {
             if (states_[id] == State::Enabled) enabled.push_back(id);
         }
 
-        // Nobody enabled: either everyone finished, or a deadlock. Step 5
-        // tells the two apart; for now the token simply goes to nobody.
         if (enabled.empty()) {
+            // Nobody can run, so the run is over. If anyone is still blocked,
+            // nothing can ever unblock them (only a running thread unblocks):
+            // that is exactly a deadlock.
             current_ = kNoThread;
+            done_ = true;
+
+            std::string blocked;
+            for (ThreadId id = 0; id < states_.size(); ++id) {
+                if (states_[id] == State::Blocked) {
+                    blocked += (blocked.empty() ? "" : ", ") + std::to_string(id);
+                }
+            }
+            if (!blocked.empty() && !bug_) {
+                bug_ = Bug{Bug::Kind::Deadlock,
+                           "deadlock: no thread can run; blocked threads: " + blocked};
+            }
         } else {
             current_ = strategy_.pick(enabled);
             assert(std::find(enabled.begin(), enabled.end(), current_) != enabled.end()
@@ -74,6 +89,23 @@ void Scheduler::schedule(const Operation& op) {
 std::vector<Operation> Scheduler::trace() const {
     std::lock_guard<std::mutex> guard(mutex_);
     return trace_;
+}
+
+void Scheduler::reportBug(Bug bug) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (!bug_) bug_ = std::move(bug);
+}
+
+std::optional<Bug> Scheduler::bug() const {
+    std::lock_guard<std::mutex> guard(mutex_);
+    return bug_;
+}
+
+void Scheduler::waitUntilDone() {
+    // Same cv as the test threads: leave() already notify_alls whenever the
+    // token moves, including the final move to nobody.
+    std::unique_lock<std::mutex> lock(mutex_);
+    cv_.wait(lock, [this] { return done_; });
 }
 
 }  // namespace il

@@ -1,10 +1,12 @@
 #pragma once
 
+#include "il/bug.h"
 #include "il/operation.h"
 
 #include <condition_variable>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace il {
@@ -42,6 +44,15 @@ public:
     // Every operation in the order the threads were allowed to perform it.
     std::vector<Operation> trace() const;
 
+    // Records a bug found during this run. Only the first one is kept: later
+    // ones are usually knock-on effects of it.
+    void reportBug(Bug bug);
+    std::optional<Bug> bug() const;
+
+    // Called from outside the run (the Explorer). Returns once no thread can
+    // run any more: either all finished, or the run deadlocked.
+    void waitUntilDone();
+
 private:
     enum class State { Enabled, Blocked, Finished };
 
@@ -56,6 +67,8 @@ private:
     ThreadId current_{kNoThread};  // the token: the one thread allowed to run
     std::vector<State> states_;    // indexed by ThreadId
     std::vector<Operation> trace_;
+    bool done_ = false;
+    std::optional<Bug> bug_;
 };
 
 namespace detail {
