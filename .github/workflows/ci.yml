@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      # Let both compilers finish: a failure on only one of them is the
+      # interesting case, and fail-fast would hide which.
+      fail-fast: false
+      matrix:
+        include:
+          - name: GCC 13
+            cxx: g++-13
+          - name: Clang 18
+            cxx: clang++-18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DCMAKE_BUILD_TYPE=Debug
+          -DIL_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  tsan:
+    name: ThreadSanitizer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      # Recent kernels randomize mmap with 32 bits, which collides with the
+      # fixed address range TSan reserves for its shadow memory and aborts
+      # with "unexpected memory mapping". Must run before the build, because
+      # gtest_discover_tests executes the test binary at build time.
+      - name: Make memory layout TSan-compatible
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_CXX_COMPILER=g++-13
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_CXX_FLAGS="-fsanitize=thread -g"
+          -DIL_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      # TSan exits non-zero when it reports a race, so any race fails the job.
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

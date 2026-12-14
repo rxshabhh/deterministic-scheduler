@@ -12,6 +12,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_library(il_warnings INTERFACE)
 target_compile_options(il_warnings INTERFACE -Wall -Wextra)
 
+# Off locally so a new compiler's new warning does not block experimenting;
+# CI turns it on so no warning can reach main.
+option(IL_WERROR "Treat warnings in interleave's own code as errors" OFF)
+if(IL_WERROR)
+    target_compile_options(il_warnings INTERFACE -Werror)
+endif()
+
 find_package(Threads REQUIRED)
 
 add_subdirectory(src)
