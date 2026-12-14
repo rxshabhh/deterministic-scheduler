@@ -15,6 +15,7 @@ target_compile_options(il_warnings INTERFACE -Wall -Wextra)
 find_package(Threads REQUIRED)
 
 add_subdirectory(src)
+add_subdirectory(baseline)
 
 enable_testing()
 add_subdirectory(tests)
